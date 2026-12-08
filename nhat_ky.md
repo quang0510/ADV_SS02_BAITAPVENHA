@@ -5,6 +5,7 @@ Mỗi lượt gửi yêu cầu cho agent (phần A, B, C) ghi một dòng; cột
 | Lượt | Phần | Commit trước khi giao | Chế độ | Tệp agent đổi | Kết quả npm test | Quyết định | Lý do và bằng chứng |
 |---|---|---|---|---|---|---|---|
 | 1 | A | `5a22a33` | Hỏi trước (Manual) | `src/filters.js` | tests 14, pass 7, fail 7 | Giữ | Diff chỉ cài đặt `filterByStatus` trong `src/filters.js`, giữ nguyên `todayLocal`, `overdue` và exports. 3 test phần A và 4 test cũ đều qua. Đã thử `node -e`: `' Done '` trả `['T3']`, không truyền trả mảng mới 6 việc (`!== tasks`), `null`/số trả đủ 6 việc, dữ liệu bẩn `done: 'false'`, `done: 1`, thiếu `done` đều tính là chưa xong. |
+| 2 | B | `fc1768d` | Hỏi trước (Manual) | `src/report.js` | tests 14, pass 9, fail 5 | Giữ | Diff chỉ sửa `src/report.js`, lấy ngày theo giờ máy (`getFullYear`/`getMonth`/`getDate`) thay vì `toISOString`. 2 test phần B, 3 test phần A và 4 test cũ qua. Thử `node -e`: lúc 00:30 ngày 08/12 ra `{ Nam: 2, Linh: 1, 'Chưa giao': 1 }`, ngày 01/12 ra `{}`, tên thừa dấu cách và `done: 'false'`/`1` xử lý đúng, `now` không hợp lệ đều ném `Thời điểm không hợp lệ`. |
 
 ## Yêu cầu đã gửi
 
@@ -18,3 +19,13 @@ Quy tắc:
 - Chuẩn hóa `status`: nếu là chuỗi thì bỏ khoảng trắng hai đầu và chuyển chữ thường (`' Done '` như `'done'`).
 - `'done'` trả các việc đã xong, `'active'` trả các việc chưa xong, `'all'` hoặc mọi giá trị khác (không truyền, `null`, số, chuỗi lạ) trả mọi việc mà không báo lỗi.
 - Luôn trả về một mảng mới, giữ nguyên thứ tự và không làm thay đổi danh sách hay từng việc truyền vào.
+
+### Lượt 2
+
+Chỉ sửa tệp `src/report.js` để cài đặt hàm `countOverdueByAssignee(tasks, now)`, không sửa tệp khác và không cài thêm gói nào.
+Quy tắc:
+- Nếu `now` không phải đối tượng `Date` hợp lệ (`!(now instanceof Date) || Number.isNaN(now.getTime())`), ném `Error('Thời điểm không hợp lệ')`.
+- Xác định ngày hôm nay dạng `YYYY-MM-DD` theo giờ máy từ `now` (dùng `getFullYear`, `getMonth`, `getDate`, không dùng UTC) để chạy đúng ở mọi múi giờ.
+- Việc quá hạn là việc chưa xong (`done !== true`) và có `due` dạng chuỗi `YYYY-MM-DD` khác rỗng và nhỏ hơn ngày của `now` (đúng ngày hôm nay chưa quá hạn; `due` là `null`, chuỗi rỗng hoặc thiếu trường thì bỏ qua).
+- Tên người phụ trách bỏ khoảng trắng hai đầu; nếu rỗng, `null` hoặc thiếu trường `assignee` thì ghi `'Chưa giao'`.
+- Trả về đối tượng chỉ gồm người có ít nhất 1 việc quá hạn (không ai thì trả `{}`), không làm thay đổi mảng hay từng việc đầu vào.
